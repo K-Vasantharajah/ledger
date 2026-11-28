@@ -5,6 +5,7 @@ import com.kobi.ledger.domain.Account;
 import com.kobi.ledger.domain.AccountType;
 import com.kobi.ledger.domain.Direction;
 import com.kobi.ledger.domain.JournalEntry;
+import com.kobi.ledger.domain.LedgerMovement;
 import com.kobi.ledger.domain.Posting;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -107,5 +108,25 @@ class JournalEntryRepositoryTest {
     void returnsEmptyForUnknownIdempotencyKey() {
         var foundId = repository.findIdByIdempotencyKey("unknown-key");
         assertTrue(foundId.isEmpty());
+    }
+
+    @Test
+    void listsMovementsForAccountInDateRange() {
+        long bank = accounts.create(new Account("movements-range:bank", AccountType.ASSET, "GBP"));
+        long customer = accounts.create(new Account("movements-range:customer", AccountType.LIABILITY, "GBP"));
+
+        for (var day : List.of(1, 15, 30)) {
+            repository.save(new JournalEntry("movements-range-" + day, LocalDate.of(2026, 11, day), "Top-up " + day,
+                    List.of(new Posting(bank, Direction.DEBIT, 10_000),
+                            new Posting(customer, Direction.CREDIT, 10_000))));
+        }
+
+        var movements = repository.movementsFor(bank, LocalDate.of(2026, 11, 10), LocalDate.of(2026, 11, 30));
+
+        assertEquals(2, movements.size());
+        var first = movements.get(0);
+        assertEquals(new LedgerMovement(first.journalEntryId(), LocalDate.of(2026, 11, 15), Direction.DEBIT,
+                10_000, "movements-range-15", "Top-up 15"), first);
+        assertEquals(LocalDate.of(2026, 11, 30), movements.get(1).effectiveDate());
     }
 }
