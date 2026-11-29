@@ -2,6 +2,7 @@ package com.kobi.ledger.persistence;
 
 import com.kobi.ledger.domain.Direction;
 import com.kobi.ledger.domain.JournalEntry;
+import com.kobi.ledger.domain.LedgerMovement;
 import com.kobi.ledger.domain.Posting;
 
 import java.time.LocalDate;
@@ -103,5 +104,27 @@ public class JournalEntryRepository {
                 .param("id", entryId)
                 .query(Boolean.class)
                 .single();
+    }
+
+    public List<LedgerMovement> movementsFor(long accountId, LocalDate from, LocalDate to) {
+        return jdbc.sql("""
+                SELECT e.id AS journal_entry_id, e.effective_date, p.direction, p.amount_pence, e.idempotency_key, e.description
+                FROM postings p
+                JOIN journal_entries e ON e.id = p.journal_entry_id
+                WHERE p.account_id = :accountId
+                AND e.effective_date BETWEEN :from AND :to
+                ORDER BY e.effective_date, p.id
+                """)
+                .param("accountId", accountId)
+                .param("from", from)
+                .param("to", to)
+                .query((rs, rowNum) -> new LedgerMovement(
+                        rs.getLong("journal_entry_id"),
+                        rs.getObject("effective_date", LocalDate.class),
+                        Direction.valueOf(rs.getString("direction")),
+                        rs.getLong("amount_pence"),
+                        rs.getString("idempotency_key"),
+                        rs.getString("description")))
+                .list();
     }
 }
