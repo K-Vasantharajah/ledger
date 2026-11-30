@@ -22,4 +22,8 @@ public record StatementLine(String bankTransactionId, LocalDate valueDate, Direc
             reference = null;
         }
     }
+
+    public Direction ledgerDirection() {
+        return direction.opposite();
+    }
 }

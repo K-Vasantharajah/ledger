@@ -62,4 +62,18 @@ class StatementLineTest {
         assertNull(line.reference());
         assertEquals("ALICE SMITH", line.description());
     }
+
+    @Test
+    void bankCreditIsLedgerDebit() {
+        var line = new StatementLine("BANK-001", LocalDate.of(2026, 11, 13), Direction.CREDIT,
+                10_000, "ALICE-TOPUP", "ALICE SMITH");
+        assertEquals(Direction.DEBIT, line.ledgerDirection());
+    }
+
+    @Test
+    void bankDebitIsLedgerCredit() {
+        var line = new StatementLine("BANK-001", LocalDate.of(2026, 11, 13), Direction.DEBIT,
+                10_000, "ALICE-WITHDRAWAL", "ALICE SMITH");
+        assertEquals(Direction.CREDIT, line.ledgerDirection());
+    }
 }
